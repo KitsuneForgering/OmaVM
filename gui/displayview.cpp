@@ -287,8 +287,12 @@ QSGNode *DisplayView::updatePaintNode(QSGNode *oldNode,
                                       UpdatePaintNodeData *) {
   // Runs on the render thread while the GUI thread is blocked, so the
   // client's state is safe to read here.
+  // The node must never be given a null texture (Qt dereferences it), so the
+  // replaced textures stay alive until the node holds the new one.
+  GpuFrame previousGpu;
+  QSGTexture *previousImage = nullptr;
   if (m_pendingDmabuf.fd >= 0) {
-    const GpuFrame previous = m_gpu;
+    previousGpu = m_gpu;
     m_gpu = {};
     if (!importDmabuf()) {
       QMetaObject::invokeMethod(
@@ -300,9 +304,6 @@ QSGNode *DisplayView::updatePaintNode(QSGNode *oldNode,
           },
           Qt::QueuedConnection);
     }
-    if (oldNode)
-      static_cast<QSGSimpleTextureNode *>(oldNode)->setTexture(nullptr);
-    destroyGpuFrame(previous);
   }
 
   QSGTexture *texture = nullptr;
@@ -311,9 +312,7 @@ QSGNode *DisplayView::updatePaintNode(QSGNode *oldNode,
   } else {
     if (m_imageDirty) {
       m_imageDirty = false;
-      if (oldNode)
-        static_cast<QSGSimpleTextureNode *>(oldNode)->setTexture(nullptr);
-      delete m_imageTexture;
+      previousImage = m_imageTexture;
       m_imageTexture = nullptr;
       // A shallow copy: it keeps a shared mapping alive until uploaded.
       const QImage frame = m_client.frame();
@@ -325,6 +324,8 @@ QSGNode *DisplayView::updatePaintNode(QSGNode *oldNode,
   }
   if (!texture) {
     delete oldNode;
+    destroyGpuFrame(previousGpu);
+    delete previousImage;
     return nullptr;
   }
 
@@ -334,6 +335,8 @@ QSGNode *DisplayView::updatePaintNode(QSGNode *oldNode,
     node->setFiltering(QSGTexture::Linear);
   }
   node->setTexture(texture);
+  destroyGpuFrame(previousGpu);
+  delete previousImage;
   node->setRect(displayRect());
   // QEMU's y0_top is relative to GL's bottom-up window framebuffer (its
   // own GTK UI flips when it is false); the scene graph samples top-down,

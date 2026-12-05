@@ -1,7 +1,7 @@
 # Maintainer: Arthur Augusto <arthuramagalhaes1312@gmail.com>
 
 pkgname=omavm
-pkgver=0.4.0
+pkgver=0.4.1
 pkgrel=1
 pkgdesc="Create, run and manage Boxes and Machines on Omarchy"
 arch=('x86_64')
