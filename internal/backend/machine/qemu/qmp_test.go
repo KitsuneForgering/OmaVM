@@ -7,6 +7,7 @@ import (
 	"net"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -99,7 +100,10 @@ func TestQMPMissingReplyIsUnknownNotFailure(t *testing.T) {
 // one that exists on the disk must reach the registry, not be lost.
 func TestSnapshotWithoutReplyIsReconciled(t *testing.T) {
 	snapshots := map[string]bool{}
+	var mu sync.Mutex // each connection is answered by its own goroutine
 	reply := func(command string, enc *json.Encoder, conn net.Conn) {
+		mu.Lock()
+		defer mu.Unlock()
 		switch command {
 		case "blockdev-snapshot-internal-sync":
 			snapshots["before-upgrade"] = true

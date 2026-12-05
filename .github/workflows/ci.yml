@@ -43,7 +43,7 @@ jobs:
         run: make build-gui
 
       - name: go test
-        run: go test ./...
+        run: go test -race ./...
 
       # Skipped without KVM (and the rendering test without Wayland):
       # hosted runners exercise only the build of these tests.
