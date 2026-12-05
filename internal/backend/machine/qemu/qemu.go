@@ -660,6 +660,7 @@ func (b *Backend) CreateSnapshot(ctx context.Context, env core.Environment, tag 
 	}
 	// With the guest agent, the guest flushes and freezes its
 	// filesystems for the instant of the snapshot.
+	defer holdSignals()() // released after the thaw: defers run in reverse
 	thaw := freezeGuest(ctx, b.qgaPath(b.key(env)), env.Name)
 	if thaw != nil {
 		defer thaw()

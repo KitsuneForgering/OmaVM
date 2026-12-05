@@ -7,7 +7,10 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net"
+	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 )
 
@@ -142,6 +145,16 @@ func virtiofsMountpoint(ctx context.Context, socketPath string) (string, error) 
 // fsFreezeTimeout bounds freezing (the guest flushes every filesystem
 // first) and thawing.
 const fsFreezeTimeout = 10 * time.Second
+
+// holdSignals keeps Ctrl+C, a closed terminal or a kill from ending OmaVM
+// until release is called: dying between a freeze and its thaw would leave
+// the guest unable to write. Each step in between has its own timeout.
+// SIGKILL can't be held.
+func holdSignals() (release func()) {
+	held := make(chan os.Signal, 1)
+	signal.Notify(held, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	return func() { signal.Stop(held) }
+}
 
 // freezeGuest asks the guest agent to flush and freeze the guest's
 // filesystems, so a disk snapshot taken meanwhile is one the guest could
