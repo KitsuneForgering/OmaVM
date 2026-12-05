@@ -523,6 +523,9 @@ func (s *Service) Clone(ctx context.Context, name, newName string) (Environment,
 		return Environment{}, fmt.Errorf("save registry after cloning %s: %w", name, err)
 	}
 	s.syncLauncher(created)
+	if created.Settings.Color != "" {
+		s.linkHost(ctx, created)
+	}
 	return created, nil
 }
 
@@ -961,20 +964,27 @@ func (s *Service) Configure(ctx context.Context, name string, patch SettingsPatc
 	// the environment a host-visible tagged path is a best-effort bonus
 	// on top of the color tag, never a reason to fail Configure itself.
 	if patch.Color != nil {
-		if backend, backendErr := s.backendFor(env.Kind); backendErr == nil {
-			if linker, ok := backend.(HostLinker); ok {
-				if _, err := linker.Link(ctx, env, settings.Color); err != nil {
-					// ~/OmaVM/<name> taken by a file of the user's own,
-					// for example: the color still holds inside OmaVM.
-					slog.Warn("host link not updated", "environment", env.Name, "error", err)
-				}
-			}
-		}
+		s.linkHost(ctx, env)
 	}
 	// The caller (CLI/GUI) still wants the resolved, display-ready
 	// values (e.g. "2 CPUs" instead of "0"), just never persisted as a
 	// pin unless actually patched above.
 	return env.EffectiveSettings(), nil
+}
+
+// linkHost brings the environment's host link in line with its color, for
+// Backends that are HostLinkers. Best-effort: ~/OmaVM/<name> taken by a
+// file of the user's own, for example, leaves the color inside OmaVM only.
+func (s *Service) linkHost(ctx context.Context, env Environment) {
+	backend, err := s.backendFor(env.Kind)
+	if err != nil {
+		return
+	}
+	if linker, ok := backend.(HostLinker); ok {
+		if _, err := linker.Link(ctx, env, env.Settings.Color); err != nil {
+			slog.Warn("host link not updated", "environment", env.Name, "error", err)
+		}
+	}
 }
 
 // snapshotTag derives the technical tag a Backend addresses a snapshot

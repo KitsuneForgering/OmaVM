@@ -1239,3 +1239,28 @@ func TestInstallationMediaIsStoredAsAnAbsolutePath(t *testing.T) {
 		t.Fatalf("a Box's image is not a path: %q, %v", box.Image, err)
 	}
 }
+
+type fakeCloneLinkBackend struct{ *fakeLinkBackend }
+
+func (fakeCloneLinkBackend) Clone(context.Context, core.Environment, core.Environment) error {
+	return nil
+}
+
+func TestCloneLinksItsColor(t *testing.T) {
+	ctx := context.Background()
+	machine := fakeCloneLinkBackend{newFakeLinkBackend("fake-machine")}
+	svc := core.NewService(&memStore{}, newFakeBackend("fake-box"), machine)
+	if _, err := svc.Create(ctx, core.Environment{Name: "vm", Image: testISO(t), Kind: core.Machine}); err != nil {
+		t.Fatal(err)
+	}
+	blue := "blue"
+	if _, err := svc.Configure(ctx, "vm", core.SettingsPatch{Color: &blue}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Clone(ctx, "vm", "copy"); err != nil {
+		t.Fatal(err)
+	}
+	if machine.linkedColor["copy"] != "blue" {
+		t.Fatalf("clone not linked: %+v", machine.linkedColor)
+	}
+}
