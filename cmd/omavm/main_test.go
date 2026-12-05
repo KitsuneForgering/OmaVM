@@ -201,3 +201,34 @@ func TestTheCommandRunInAnEnvironmentIsNotLogged(t *testing.T) {
 		t.Fatalf("other commands keep their arguments, got %q", got)
 	}
 }
+
+// Ctrl+C during a snapshot is honored, but only once the snapshot is
+// recorded (without the hold, this test binary dies here).
+func TestInterruptedSnapshot(t *testing.T) {
+	withTestRegistry(t)
+	bin := t.TempDir()
+	script := "#!/bin/sh\n" +
+		"case \"$1\" in\n" +
+		"snapshot) kill -INT $PPID; /bin/sleep 0.2 ;;\n" +
+		"create) : > \"$4\" ;;\n" +
+		"esac\n"
+	if err := os.WriteFile(filepath.Join(bin, "qemu-img"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	iso := filepath.Join(bin, "x.iso")
+	if err := os.WriteFile(iso, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"create", "--name", "vm", "--kind", "machine", "--image", iso}); err != nil {
+		t.Fatal(err)
+	}
+	err := run([]string{"snapshot", "create", "vm", "--label", "Before upgrade"})
+	if code := exitCodeFor("snapshot", err); code != 130 {
+		t.Fatalf("exit code %d, error %v", code, err)
+	}
+	out := captureStdout(t, func() error { return run([]string{"snapshot", "list", "vm"}) })
+	if !strings.Contains(string(out), "Before upgrade") {
+		t.Fatalf("snapshot not recorded: %q", out)
+	}
+}

@@ -345,6 +345,22 @@ func cmdPreview(ctx context.Context, svc *core.Service, args []string) error {
 	return nil
 }
 
+// holdInterrupt defers Ctrl+C, a closed terminal and kill until release,
+// which returns the one that arrived, if any.
+func holdInterrupt() (release func() os.Signal) {
+	held := make(chan os.Signal, 1)
+	signal.Notify(held, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	return func() os.Signal {
+		signal.Stop(held)
+		select {
+		case sig := <-held:
+			return sig
+		default:
+			return nil
+		}
+	}
+}
+
 func cmdSnapshot(ctx context.Context, svc *core.Service, args []string) error {
 	if len(args) == 0 {
 		return usagef("snapshot: expected a subcommand (create, list, go-to, remove)")
@@ -362,11 +378,19 @@ func cmdSnapshot(ctx context.Context, svc *core.Service, args []string) error {
 		if len(rest) != 1 {
 			return usagef("snapshot create: expected exactly one environment name")
 		}
+		// An interrupt waits until the snapshot is on the disk and in
+		// the registry: ending between the two would leave one nobody
+		// can see.
+		held := holdInterrupt()
 		snap, err := svc.CreateSnapshot(ctx, rest[0], label)
+		sig := held()
 		if err != nil {
 			return err
 		}
 		fmt.Printf("created snapshot %q (%s)\n", snap.Label, snap.ID)
+		if sig != nil {
+			return interruptedError{sig}
+		}
 		return nil
 	case "list":
 		rest, jsonOut := extractBoolFlag(rest, "json")

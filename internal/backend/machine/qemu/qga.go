@@ -149,7 +149,8 @@ const fsFreezeTimeout = 10 * time.Second
 // holdSignals keeps Ctrl+C, a closed terminal or a kill from ending OmaVM
 // until release is called: dying between a freeze and its thaw would leave
 // the guest unable to write. Each step in between has its own timeout.
-// SIGKILL can't be held.
+// SIGKILL can't be held. What arrives is dropped here: a caller that
+// should still end listens for it too (the CLI's holdInterrupt).
 func holdSignals() (release func()) {
 	held := make(chan os.Signal, 1)
 	signal.Notify(held, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)

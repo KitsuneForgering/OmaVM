@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"syscall"
 
 	"github.com/KitsuneForgering/OmaVM/internal/core"
 )
@@ -31,6 +33,13 @@ func (e usageError) Unwrap() error { return e.err }
 
 func usagef(format string, args ...any) error {
 	return usageError{fmt.Errorf(format, args...)}
+}
+
+// interruptedError is a signal honored after the work in hand was saved.
+type interruptedError struct{ signal os.Signal }
+
+func (e interruptedError) Error() string {
+	return "interrupted (" + e.signal.String() + ") after the snapshot was saved"
 }
 
 // errorClass maps an error to its exit code and a stable snake_case code
@@ -63,6 +72,12 @@ func exitCodeFor(cmd string, err error) int {
 	var exitErr *exec.ExitError
 	if (cmd == "exec" || cmd == "ssh") && errors.As(err, &exitErr) && exitErr.ExitCode() > 0 {
 		return exitErr.ExitCode()
+	}
+	var interrupted interruptedError
+	if errors.As(err, &interrupted) {
+		if sig, ok := interrupted.signal.(syscall.Signal); ok {
+			return 128 + int(sig) // as a shell reports it
+		}
 	}
 	code, _ := errorClass(err)
 	return code
