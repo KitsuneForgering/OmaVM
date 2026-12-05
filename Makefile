@@ -83,9 +83,10 @@ dist: build-gui
 	install -Dm644 data/icons/dev.omavm.app.svg build/dist/$(DIST_NAME)/data/icons/dev.omavm.app.svg
 	install -Dm644 data/dev.omavm.app.desktop build/dist/$(DIST_NAME)/data/dev.omavm.app.desktop
 	install -Dm644 -t build/dist/$(DIST_NAME) LICENSE README.md
+	install -Dm644 docs/cli.md build/dist/$(DIST_NAME)/docs/cli.md
 	@# Flat: bin/omavm-gui is the path omastore.toml names, with no
 	@# versioned top directory in front of it.
-	tar -C build/dist/$(DIST_NAME) -czf build/dist/$(DIST_NAME).tar.gz bin data LICENSE README.md
+	tar -C build/dist/$(DIST_NAME) -czf build/dist/$(DIST_NAME).tar.gz bin data docs LICENSE README.md
 	cd build/dist && sha256sum $(DIST_NAME).tar.gz > $(DIST_NAME).tar.gz.sha256
 	@echo "build/dist/$(DIST_NAME).tar.gz"
 
