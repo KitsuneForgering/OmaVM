@@ -14,7 +14,7 @@ import (
 
 // Exit codes are a contract with scripts and agents: they say what the
 // caller should do next without parsing the message. Documented in the
-// README ("Exit codes"); never renumber one.
+// docs/cli.md ("Exit codes"); never renumber one.
 const (
 	exitFailure     = 1 // the system or a backend failed; retrying may help
 	exitUsage       = 2 // invalid request: fix the arguments
