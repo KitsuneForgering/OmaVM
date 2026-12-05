@@ -496,6 +496,9 @@ Releases get their tarball from `.github/workflows/release.yml` on every
 
 ## Logs
 
+Log files are readable only by their owner, and the command given to
+`omavm exec` or `omavm ssh` is never written to them.
+
 Both binaries log structured (JSON) events. `/var/log` is root-owned by
 default, and OmaVM never escalates privileges silently to write there
 (see CLAUDE.md's Security Model), so logging goes to
