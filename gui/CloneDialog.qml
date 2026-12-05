@@ -14,6 +14,7 @@ Dialog {
     property bool submitting: false
     property string errorText: ""
     title: qsTr("Clone %1").arg(environment.name || "")
+    header: PlainDialogHeader { dialog: dialog }
     modal: true
     anchors.centerIn: parent
     width: Math.min(parent.width - 32, 460)
@@ -47,6 +48,7 @@ Dialog {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
             color: backend.themeMuted
+            textFormat: Text.PlainText
             text: dialog.machine
                 ? qsTr("Copies the whole disk of %1, snapshots included. It needs as much free space as that disk uses now (on btrfs the copy shares space until one of them changes). The copy is independent: changing one never touches the other.").arg(dialog.environment.name || "")
                 : qsTr("Copies the system of %1: its installed packages and files outside your home folder. Your home folder is shared with this computer, not copied. The copy is independent: changing one never touches the other.").arg(dialog.environment.name || "")
@@ -57,6 +59,7 @@ Dialog {
             visible: !dialog.stopped
             wrapMode: Text.Wrap
             color: backend.themeAccentText
+            textFormat: Text.PlainText
             text: dialog.machine ? qsTr("Shut %1 down first: a running system can't be copied.").arg(dialog.environment.name || "")
                                  : qsTr("Stop %1 first: a running Box can't be copied.").arg(dialog.environment.name || "")
         }
@@ -73,6 +76,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: dialog.errorText !== ""
+            textFormat: Text.PlainText
             text: dialog.errorText
             color: backend.themeRed
             wrapMode: Text.Wrap

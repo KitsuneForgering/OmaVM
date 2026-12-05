@@ -40,6 +40,7 @@ Dialog {
     property bool cpusPinned: false
     property bool memoryPinned: false
     title: qsTr("%1 Settings").arg(environment.name || qsTr("Environment"))
+    header: PlainDialogHeader { dialog: dialog }
     modal: true
     anchors.centerIn: parent
     width: Math.min(parent.width - 32, 520)
@@ -321,8 +322,11 @@ Dialog {
             id: launcher
             objectName: "launcherCheckBox"
             text: qsTr("Show in the app launcher")
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Lists %1 among your applications, so it opens without going through OmaVM first.").arg(environment.name || "")
+            PlainToolTip {
+                objectName: "launcherToolTip"
+                visible: launcher.hovered
+                text: qsTr("Lists %1 among your applications, so it opens without going through OmaVM first.").arg(dialog.environment.name || "")
+            }
         }
         CheckBox {
             id: openInEmptyWorkspace
@@ -358,6 +362,7 @@ Dialog {
                 spacing: 2
                 Label {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: capabilityRow.modelData.label + ": " + (
                         capabilityRow.modelData.state === "ready" ? qsTr("working")
                         : capabilityRow.modelData.state === "needs_guest_component" ? qsTr("needs a step in the guest")
@@ -445,6 +450,7 @@ Dialog {
             Layout.rightMargin: 24
             opacity: dialog.errorText !== "" ? 1 : 0
             visible: opacity > 0
+            textFormat: Text.PlainText
             text: dialog.errorText
             wrapMode: Text.Wrap
             color: backend.themeRed

@@ -376,6 +376,14 @@ func (s *Service) Create(ctx context.Context, env Environment) (Environment, err
 		if info.IsDir() {
 			return Environment{}, Invalidf("installation media %q is a directory, not an ISO file", env.Image)
 		}
+		// Kept absolute: later Starts run from other directories (the
+		// launcher, the GUI), where a relative path finds nothing and the
+		// Machine would boot its empty disk.
+		abs, err := filepath.Abs(env.Image)
+		if err != nil {
+			return Environment{}, fmt.Errorf("installation media %q: %w", env.Image, err)
+		}
+		env.Image = abs
 	}
 	if env.Settings.CPUs != 0 || env.Settings.MemoryMiB != 0 {
 		if env.Kind != Machine {
@@ -515,6 +523,9 @@ func (s *Service) Clone(ctx context.Context, name, newName string) (Environment,
 		return Environment{}, fmt.Errorf("save registry after cloning %s: %w", name, err)
 	}
 	s.syncLauncher(created)
+	if created.Settings.Color != "" {
+		s.linkHost(ctx, created)
+	}
 	return created, nil
 }
 
@@ -565,7 +576,7 @@ func (s *Service) Start(ctx context.Context, name string) error {
 	}
 	// Also publishes environments created before launcher entries
 	// existed, the first time they are used.
-	s.syncLauncher(env)
+	s.resyncLauncher(ctx, env.ID)
 	return nil
 }
 
@@ -587,18 +598,63 @@ func (s *Service) StartEphemeral(ctx context.Context, name string) error {
 	return nil
 }
 
-// Open takes no lock: a Box's Open is its interactive shell and lasts as
-// long as the user keeps it.
+// Open starts the environment if needed and attaches to it.
+//
+// For a DisplayOpener, starting happens under the environment's lock, so a
+// stopped Machine is never booted while it is being cloned, removed or sent
+// to a snapshot. A Machine that already has a process takes no lock: an
+// ordinary shutdown holds it while it waits for the guest, and the display
+// is how the user answers a guest asking whether to shut down.
+//
+// A Box's Open is its interactive shell, lasting as long as the user keeps
+// it, and takes no lock.
 func (s *Service) Open(ctx context.Context, name string) error {
 	env, backend, err := s.resolve(ctx, name)
 	if err != nil {
 		return err
 	}
-	if err := backend.Open(ctx, env); err != nil {
+	if display, ok := backend.(DisplayOpener); ok {
+		status, err := backend.Status(ctx, env)
+		if err != nil {
+			return fmt.Errorf("open %s: %w", name, err)
+		}
+		if status.State == StateStopped {
+			if err := s.Start(ctx, name); err != nil {
+				return err
+			}
+		}
+		if err := display.ShowDisplay(ctx, env); err != nil {
+			return fmt.Errorf("open %s: %w", name, err)
+		}
+	} else if err := backend.Open(ctx, env); err != nil {
 		return fmt.Errorf("open %s: %w", name, err)
 	}
-	s.syncLauncher(env)
+	s.resyncLauncher(ctx, env.ID)
 	return nil
+}
+
+// resyncLauncher publishes the entry of the environment as registered now,
+// for callers whose copy may be old (a Box's shell can last for hours). The
+// registry lock keeps a concurrent Configure or Remove from being undone;
+// an environment that is gone, or on its way, gets no entry.
+func (s *Service) resyncLauncher(ctx context.Context, id string) {
+	if s.launcher == nil {
+		return
+	}
+	unlock, err := s.store.Lock(ctx)
+	if err != nil {
+		slog.Warn("launcher entry not updated", "environment", id, "error", err)
+		return
+	}
+	defer unlock()
+	envs, err := s.store.Load()
+	if err != nil {
+		slog.Warn("launcher entry not updated", "environment", id, "error", err)
+		return
+	}
+	if idx := indexByID(envs, id); idx != -1 && envs[idx].Operation == "" {
+		s.syncLauncher(envs[idx])
+	}
 }
 
 // Preview returns a screenshot path for environments whose Backend
@@ -908,20 +964,27 @@ func (s *Service) Configure(ctx context.Context, name string, patch SettingsPatc
 	// the environment a host-visible tagged path is a best-effort bonus
 	// on top of the color tag, never a reason to fail Configure itself.
 	if patch.Color != nil {
-		if backend, backendErr := s.backendFor(env.Kind); backendErr == nil {
-			if linker, ok := backend.(HostLinker); ok {
-				if _, err := linker.Link(ctx, env, settings.Color); err != nil {
-					// ~/OmaVM/<name> taken by a file of the user's own,
-					// for example: the color still holds inside OmaVM.
-					slog.Warn("host link not updated", "environment", env.Name, "error", err)
-				}
-			}
-		}
+		s.linkHost(ctx, env)
 	}
 	// The caller (CLI/GUI) still wants the resolved, display-ready
 	// values (e.g. "2 CPUs" instead of "0"), just never persisted as a
 	// pin unless actually patched above.
 	return env.EffectiveSettings(), nil
+}
+
+// linkHost brings the environment's host link in line with its color, for
+// Backends that are HostLinkers. Best-effort: ~/OmaVM/<name> taken by a
+// file of the user's own, for example, leaves the color inside OmaVM only.
+func (s *Service) linkHost(ctx context.Context, env Environment) {
+	backend, err := s.backendFor(env.Kind)
+	if err != nil {
+		return
+	}
+	if linker, ok := backend.(HostLinker); ok {
+		if _, err := linker.Link(ctx, env, env.Settings.Color); err != nil {
+			slog.Warn("host link not updated", "environment", env.Name, "error", err)
+		}
+	}
 }
 
 // snapshotTag derives the technical tag a Backend addresses a snapshot

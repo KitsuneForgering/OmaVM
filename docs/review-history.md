@@ -237,3 +237,16 @@ Segui então para o próximo item não marcado da frente QEMU ("Auditar comunica
 Corrigido checando `strings.TrimSpace` da string de retorno nos três call sites (`savevm`, `loadvm`, `delvm`); texto não-vazio agora vira um erro explícito com o próprio texto do QEMU. Em `GoToSnapshot` fiz questão de sempre tentar o `cont` de resume mesmo quando o `loadvm` falhou — a Machine já estava pausada por causa do `stop` anterior, e deixá-la travada em pausa por causa de uma falha de restore seria introduzir um bug de lifecycle novo (Machine presa pausada) só para "corrigir" o de snapshot.
 
 Evidência: teste de regressão novo `TestGoToSnapshotReportsHMPFailureAndStillResumes` (`internal/backend/machine/qemu/lifecycle_test.go`), reusando o padrão de servidor QMP fake do teste vizinho `TestGoToSnapshotPausesAroundRunningRestore`, mas retornando `"return": "Error: Snapshot 'before-upgrade' not found"` para `human-monitor-command` em vez de `""`. Verificado com o método de sempre: revertido manualmente (backup/restore via `cp`), confirmado que o teste **falha** sem a correção (`GoToSnapshot` retornava `nil`, nenhum erro reportado) e passa com ela — incluindo a checagem de que a sequência de comandos ainda é `["stop", "human-monitor-command", "cont"]`, provando que o resume acontece mesmo no caminho de falha. `go build/vet/test` (suite inteira) e `gofmt -l .` limpos depois.
+
+## Auditoria do commit 3c7a612 — correções (2026-12-05)
+
+- **Colagem:** um marcador de fim aninhado reconstruía `ESC[201~` depois da remoção única, e o resto do texto era executado. O bracketed paste agora remove todo `ESC`.
+- **`Open` de Machine:** iniciava sem o lock do ambiente, podendo ligar uma Machine durante um clone. Ver `core.DisplayOpener`.
+- **Launcher:** sair do shell de uma Box (ou terminar um Start) republicava a entrada com configurações antigas.
+- **Logs:** o comando de `exec`/`ssh` era gravado, também pela mensagem de erro dos adapters; arquivo `0644`. Registros antigos não são apagados pela correção.
+- **QEMU:** `,` ou `=` no nome impediam o Start; nome e caminhos agora são escapados.
+- **ISO relativa:** passa a ser gravada como absoluta. Ambientes já gravados não mudam.
+- **Menores:** nomes e rótulos na GUI são `PlainText`, inclusive títulos (`PlainDialogHeader`), tooltips (`PlainToolTip`) e confirmações, cobertos por `tst_plaintext.qml`; clone com cor ganha o link; `gio`/`setfattr` têm timeout; sinais são retidos enquanto o guest está congelado e, em `snapshot create`, honrados depois que o snapshot está registrado; `make uninstall-environments` lê nomes de `omavm list`.
+- **Testes e CI:** teste de JSON independente do espaço livre; corrida num teste corrigida; CI roda `-race`, com `contents: read` e actions fixadas por SHA.
+
+Evidência: `go test -race ./...`, `make test-terminal test-backend test-qml test-display` e `make build-gui` passaram; um Start real do QEMU confirmou nome com vírgula e ISO relativa. Não verificado: clone concorrente com QEMU real, Boxes (sem Distrobox no host), a GUI numa sessão real e o workflow no GitHub.

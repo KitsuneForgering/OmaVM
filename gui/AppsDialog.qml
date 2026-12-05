@@ -32,6 +32,7 @@ Dialog {
             backend.unexportApp(environment.name, app.id)
     }
     title: qsTr("%1 Applications").arg(environment.name || qsTr("Environment"))
+    header: PlainDialogHeader { dialog: dialog }
     modal: true
     anchors.centerIn: parent
     width: Math.min(parent.width - 32, 480)
@@ -83,6 +84,7 @@ Dialog {
             objectName: "resultLabel"
             Layout.fillWidth: true
             visible: dialog.resultText !== ""
+            textFormat: Text.PlainText
             text: dialog.resultText
             color: dialog.resultFailed ? backend.themeRed : backend.themeGreen
             wrapMode: Text.Wrap
@@ -118,6 +120,7 @@ Dialog {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignHCenter
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: backend.appsError
                 color: backend.themeMuted
                 wrapMode: Text.Wrap
@@ -183,6 +186,7 @@ Dialog {
                         spacing: 0
                         Label {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: modelData.name
                             elide: Text.ElideRight
                         }

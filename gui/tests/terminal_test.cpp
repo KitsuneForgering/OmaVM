@@ -277,7 +277,12 @@ private slots:
     // A pasted end marker must not end the bracket early and let the rest
     // run as typed input.
     QCOMPARE(session.pasteSequence(QStringLiteral("a\x1b[201~b")),
-             QByteArray("\x1b[200~ab\x1b[201~"));
+             QByteArray("\x1b[200~a[201~b\x1b[201~"));
+    // Nor one that only appears once an inner marker is taken out.
+    const QByteArray nested =
+        session.pasteSequence(QStringLiteral("a\x1b[20\x1b[201~1~\nrm x"));
+    QCOMPARE(nested.count("\x1b[201~"), 1);
+    QVERIFY(nested.endsWith("\x1b[201~"));
     session.feed(QByteArrayLiteral("\x1b[?2004l"));
     QCOMPARE(session.pasteSequence(QStringLiteral("x")), QByteArray("x"));
   }

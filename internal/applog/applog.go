@@ -50,10 +50,14 @@ func Open(component string) (*slog.Logger, func() error, error) {
 		// that race only costs an older log.
 		_ = os.Rename(path, path+".1")
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open log file: %w", err)
 	}
+	// Logs name environments, paths and errors: the user's own business.
+	// Also tightens one an older OmaVM made; refused for a file of someone
+	// else's, which is then left as it is.
+	_ = f.Chmod(0o600)
 
 	logger := slog.New(slog.NewJSONHandler(f, nil))
 	// Once per file, not per invocation: enough to say where logs live.

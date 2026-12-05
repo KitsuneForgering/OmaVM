@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/KitsuneForgering/OmaVM/internal/core"
 )
@@ -125,5 +126,27 @@ func TestLinkNeverDeletesTheUsersOwnFiles(t *testing.T) {
 	}
 	if target, err := os.Readlink(userFile); err != nil || target != other {
 		t.Fatalf("user's own symlink was removed or changed: %q, %v", target, err)
+	}
+}
+
+func TestLinkDoesNotWaitForAHungFileManagerTool(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	bin := t.TempDir()
+	for _, tool := range []string{"gio", "setfattr"} {
+		if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\nexec /bin/sleep 20\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	old := linkTimeout
+	linkTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { linkTimeout = old })
+	b := &Backend{stateDir: t.TempDir()}
+	start := time.Now()
+	if _, err := b.Link(context.Background(), core.Environment{Name: "vm", Kind: core.Machine}, "blue"); err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("Link waited %v", elapsed)
 	}
 }

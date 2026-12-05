@@ -128,20 +128,25 @@ Pane {
                     id: nameLabel
                     objectName: "nameLabel"
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: card.environment.name
                     font.pixelSize: 19
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     // A long name cut short is still readable in full.
                     HoverHandler { id: nameHover }
-                    ToolTip.text: card.environment.name
-                    ToolTip.visible: nameHover.hovered && nameLabel.truncated
-                    ToolTip.delay: 400
+                    PlainToolTip {
+                        objectName: "nameToolTip"
+                        text: card.environment.name
+                        visible: nameHover.hovered && nameLabel.truncated
+                        delay: 400
+                    }
                 }
             }
             Label {
                 objectName: "kindLabel"
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 visible: card.width >= 430
                 text: {
                     const kind = card.environment.kind === "machine" ? qsTr("Desktop") : qsTr("Development Box")
@@ -154,6 +159,7 @@ Pane {
             Label {
                 Layout.fillWidth: true
                 visible: card.width >= 600 && !!(card.environment.settings && card.environment.settings.description)
+                textFormat: Text.PlainText
                 text: card.environment.settings ? card.environment.settings.description || "" : ""
                 color: backend.themeMuted
                 elide: Text.ElideRight
@@ -198,6 +204,7 @@ Pane {
                 objectName: "statusDetailLabel"
                 Layout.fillWidth: true
                 visible: (card.paused || card.failed) && !!card.environment.statusDetail
+                textFormat: Text.PlainText
                 text: card.environment.statusDetail || ""
                 color: card.statusColor
                 wrapMode: Text.WordWrap
@@ -208,6 +215,7 @@ Pane {
                 objectName: "statusWarningLabel"
                 Layout.fillWidth: true
                 visible: !card.paused && !!card.environment.statusWarning
+                textFormat: Text.PlainText
                 text: card.environment.statusWarning || ""
                 color: backend.themeRed
                 wrapMode: Text.WordWrap
@@ -237,6 +245,7 @@ Pane {
                 readonly property string stage: (backend.progress && backend.progress[card.environment.name]) || ""
                 Layout.fillWidth: true
                 visible: stage !== ""
+                textFormat: Text.PlainText
                 text: stage
                 color: backend.themeMuted
                 wrapMode: Text.WordWrap
@@ -276,9 +285,12 @@ Pane {
             display: compact ? AbstractButton.IconOnly : AbstractButton.TextOnly
             Accessible.name: card.primaryLabel
             Accessible.description: card.primaryHint
-            ToolTip.text: card.primaryHint
-            ToolTip.visible: hovered
-            ToolTip.delay: 600
+            PlainToolTip {
+                objectName: "primaryToolTip"
+                text: card.primaryHint
+                visible: parent.hovered
+                delay: 600
+            }
             highlighted: true
             enabled: !card.transitioning && !card.busy
             onClicked: card.paused ? backend.resume(card.environment.name)

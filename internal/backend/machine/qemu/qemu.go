@@ -213,11 +213,12 @@ func (b *Backend) start(ctx context.Context, env core.Environment, ephemeral boo
 	}
 
 	args := []string{
-		"-name", env.Name,
+		// guest= and the escaping keep a name with "," or "=" a name.
+		"-name", "guest=" + qemuValue(env.Name),
 		"-m", strconv.Itoa(settings.MemoryMiB),
 		"-smp", strconv.Itoa(settings.CPUs),
 		"-enable-kvm",
-		"-drive", fmt.Sprintf("file=%s,if=virtio,format=qcow2", b.diskPath(b.key(env))),
+		"-drive", fmt.Sprintf("file=%s,if=virtio,format=qcow2", qemuValue(b.diskPath(b.key(env)))),
 		// Absolute pointer: the viewer sends guest coordinates, never
 		// relative motion that drifts from the host cursor.
 		"-device", "qemu-xhci",
@@ -225,11 +226,11 @@ func (b *Backend) start(ctx context.Context, env core.Environment, ephemeral boo
 		"-device", "virtio-serial-pci",
 		"-chardev", "qemu-vdagent,id=clipboard,clipboard=on,mouse=off",
 		"-device", "virtserialport,chardev=clipboard,name=com.redhat.spice.0",
-		"-chardev", "socket,path=" + b.qgaPath(b.key(env)) + ",server=on,wait=off,id=qga0",
+		"-chardev", "socket,path=" + qemuValue(b.qgaPath(b.key(env))) + ",server=on,wait=off,id=qga0",
 		"-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
 		"-audiodev", "pipewire,id=audio0",
 		"-device", "virtio-sound-pci,audiodev=audio0",
-		"-qmp", "unix:" + b.qmpPath(b.key(env)) + ",server,nowait",
+		"-qmp", "unix:" + qemuValue(b.qmpPath(b.key(env))) + ",server,nowait",
 		"-pidfile", b.pidPath(b.key(env)),
 		"-daemonize",
 	}
@@ -239,7 +240,7 @@ func (b *Backend) start(ctx context.Context, env core.Environment, ephemeral boo
 	args = append(args, displayArgs(graphics.openGL, vulkan, settings.MemoryMiB, virtiofsRunning)...)
 	if virtiofsRunning {
 		args = append(args,
-			"-chardev", "socket,id=virtiofs,path="+b.virtiofsPath(b.key(env)),
+			"-chardev", "socket,id=virtiofs,path="+qemuValue(b.virtiofsPath(b.key(env))),
 			"-device", "vhost-user-fs-pci,chardev=virtiofs,tag=omavm-share")
 	}
 	var qemuEnv []string
@@ -369,6 +370,11 @@ func qemuBinaryPath(name string) (string, error) {
 	}
 	return "", fmt.Errorf("%s not found (install it with: sudo pacman -S qemu-desktop)", name)
 }
+
+// qemuValue escapes a value placed inside a QEMU option list, where a
+// single comma starts the next parameter and a doubled one is literal. Not
+// for arguments that are only a path (-pidfile, -cdrom).
+func qemuValue(s string) string { return strings.ReplaceAll(s, ",", ",,") }
 
 // displayArgs returns the display device and backend and, when something
 // needs to share guest RAM with another process, a memfd memory backend.
@@ -517,16 +523,22 @@ func (b *Backend) stopVirtiofs(name string) error {
 	return nil
 }
 
-// Open ensures the Machine is running, then launches omavm-gui in its
-// native VNC viewer mode so the graphical userspace is actually visible —
-// not left as a socket nobody's looking at. Requires omavm-gui to be
-// installed; without it, this fails loudly with what to install, instead
-// of silently no-op'ing (Security/UX principle: never hide a capability
-// gap).
+// Open ensures the Machine is running and shows its display. The Core
+// does those two steps itself (core.DisplayOpener), to start under the
+// Machine's lock.
 func (b *Backend) Open(ctx context.Context, env core.Environment) error {
 	if err := b.Start(ctx, env); err != nil {
 		return err
 	}
+	return b.ShowDisplay(ctx, env)
+}
+
+// ShowDisplay launches omavm-gui in its viewer mode so a running Machine's
+// graphical userspace is actually visible — not left as a socket nobody's
+// looking at. Requires omavm-gui to be installed; without it, this fails
+// loudly with what to install, instead of silently no-op'ing (Security/UX
+// principle: never hide a capability gap).
+func (b *Backend) ShowDisplay(ctx context.Context, env core.Environment) error {
 	viewer, err := guiBinaryPath()
 	if err != nil {
 		return core.Unsupportedf("omavm-gui not found (install OmaVM's GUI to view a Machine's display)")
@@ -648,6 +660,7 @@ func (b *Backend) CreateSnapshot(ctx context.Context, env core.Environment, tag 
 	}
 	// With the guest agent, the guest flushes and freezes its
 	// filesystems for the instant of the snapshot.
+	defer holdSignals()() // released after the thaw: defers run in reverse
 	thaw := freezeGuest(ctx, b.qgaPath(b.key(env)), env.Name)
 	if thaw != nil {
 		defer thaw()
@@ -951,11 +964,15 @@ func (b *Backend) unexpectedEnd(name string) string {
 // installer can take a few GiB at once.
 const lowSpace = 4 << 30
 
+// FreeSpace is how the low-space warning reads the host's disk.
+// Replaceable so the CLI's JSON contract test doesn't depend on it.
+var FreeSpace = freeSpace
+
 // lowSpaceWarning warns before the host's disk fills up under a Machine,
 // when there is still time to free space. It can't promise anything: the
 // guest can write more than what is free now at any moment.
 func lowSpaceWarning(dir string) string {
-	free, ok := freeSpace(dir)
+	free, ok := FreeSpace(dir)
 	if !ok {
 		return ""
 	}

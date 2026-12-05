@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"net"
+	"os"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/KitsuneForgering/OmaVM/internal/core"
 )
@@ -133,5 +136,26 @@ func TestGuestSyncSkipsStaleReplies(t *testing.T) {
 	}()
 	if _, err := qgaSync(client); err != nil {
 		t.Fatalf("sync failed on a stale reply: %v", err)
+	}
+}
+
+// An interrupt arriving while the guest is frozen must not end the process
+// before the thaw (without the hold, this test binary dies here).
+func TestInterruptDuringAFreezeStillThaws(t *testing.T) {
+	b := &Backend{stateDir: t.TempDir()}
+	env := core.Environment{Name: "guest", Kind: core.Machine}
+	startFakeQEMU(t, b, env.Name)
+	events := make(chan string, 10)
+	fakeGuestAgent(t, b.qgaPath(env.Name), events, nil)
+	scriptedQMPAt(t, b.qmpPath(env.Name), func(_ string, enc *json.Encoder, _ net.Conn) {
+		_ = syscall.Kill(os.Getpid(), syscall.SIGINT)
+		time.Sleep(100 * time.Millisecond)
+		_ = enc.Encode(map[string]any{"return": map[string]any{}})
+	})
+	if _, err := b.CreateSnapshot(context.Background(), env, "x"); err != nil {
+		t.Fatal(err)
+	}
+	if got := []string{<-events, <-events}; got[1] != "guest-fsfreeze-thaw" {
+		t.Fatalf("guest agent calls = %v", got)
 	}
 }

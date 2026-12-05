@@ -164,7 +164,7 @@ uninstall-environments: build-cli
 			exit 1; \
 		fi; \
 	fi; \
-	printf '%s' "$$json" | grep -o '"name":"[^"]*"' | sed -E 's/"name":"(.*)"/\1/' | while IFS= read -r name; do \
+	./bin/omavm list | cut -f1 | while IFS= read -r name; do \
 		[ -z "$$name" ] && continue; \
 		echo "Removing $$name..."; \
 		./bin/omavm remove "$$name" || exit 1; \

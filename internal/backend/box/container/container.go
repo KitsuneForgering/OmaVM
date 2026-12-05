@@ -170,7 +170,9 @@ func (b *Backend) runInteractive(ctx context.Context, runtime string, args ...st
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("%s %s: %w", runtime, strings.Join(args, " "), err)
+		// Without the arguments: this error is logged, and an exec's
+		// command can carry secrets.
+		return fmt.Errorf("%s %s: %w", runtime, args[0], err)
 	}
 	return nil
 }
