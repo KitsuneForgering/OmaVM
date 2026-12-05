@@ -376,6 +376,14 @@ func (s *Service) Create(ctx context.Context, env Environment) (Environment, err
 		if info.IsDir() {
 			return Environment{}, Invalidf("installation media %q is a directory, not an ISO file", env.Image)
 		}
+		// Kept absolute: later Starts run from other directories (the
+		// launcher, the GUI), where a relative path finds nothing and the
+		// Machine would boot its empty disk.
+		abs, err := filepath.Abs(env.Image)
+		if err != nil {
+			return Environment{}, fmt.Errorf("installation media %q: %w", env.Image, err)
+		}
+		env.Image = abs
 	}
 	if env.Settings.CPUs != 0 || env.Settings.MemoryMiB != 0 {
 		if env.Kind != Machine {

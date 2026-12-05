@@ -1219,3 +1219,23 @@ func TestLeavingABoxShellKeepsSettingsChangedMeanwhile(t *testing.T) {
 		t.Fatal("the launcher entry turned off during the shell came back")
 	}
 }
+
+func TestInstallationMediaIsStoredAsAnAbsolutePath(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "sys.iso"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	svc, _, _ := newTestService()
+	env, err := svc.Create(context.Background(), core.Environment{Name: "vm", Kind: core.Machine, Image: "sys.iso"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !filepath.IsAbs(env.Image) || filepath.Base(env.Image) != "sys.iso" {
+		t.Fatalf("stored %q", env.Image)
+	}
+	box, err := svc.Create(context.Background(), core.Environment{Name: "dev", Kind: core.Box, Image: "fedora:latest"})
+	if err != nil || box.Image != "fedora:latest" {
+		t.Fatalf("a Box's image is not a path: %q, %v", box.Image, err)
+	}
+}
