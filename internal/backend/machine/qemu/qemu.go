@@ -964,11 +964,15 @@ func (b *Backend) unexpectedEnd(name string) string {
 // installer can take a few GiB at once.
 const lowSpace = 4 << 30
 
+// FreeSpace is how the low-space warning reads the host's disk.
+// Replaceable so the CLI's JSON contract test doesn't depend on it.
+var FreeSpace = freeSpace
+
 // lowSpaceWarning warns before the host's disk fills up under a Machine,
 // when there is still time to free space. It can't promise anything: the
 // guest can write more than what is free now at any moment.
 func lowSpaceWarning(dir string) string {
-	free, ok := freeSpace(dir)
+	free, ok := FreeSpace(dir)
 	if !ok {
 		return ""
 	}

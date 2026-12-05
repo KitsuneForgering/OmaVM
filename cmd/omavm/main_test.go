@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/KitsuneForgering/OmaVM/internal/backend/machine/qemu"
 )
 
 func TestReadOnlyCommands(t *testing.T) {
@@ -101,6 +103,10 @@ func TestJSONContract(t *testing.T) {
 // touching the host.
 func withTestRegistry(t *testing.T) {
 	t.Helper()
+	// A nearly full /tmp would add a "warning" to every Machine's status.
+	freeSpace := qemu.FreeSpace
+	qemu.FreeSpace = func(string) (uint64, bool) { return 1 << 40, true }
+	t.Cleanup(func() { qemu.FreeSpace = freeSpace })
 	registry, err := os.ReadFile(filepath.Join("testdata", "environments.json"))
 	if err != nil {
 		t.Fatal(err)
