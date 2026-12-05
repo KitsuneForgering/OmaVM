@@ -40,6 +40,7 @@ Dialog {
     property bool cpusPinned: false
     property bool memoryPinned: false
     title: qsTr("%1 Settings").arg(environment.name || qsTr("Environment"))
+    header: PlainDialogHeader { dialog: dialog }
     modal: true
     anchors.centerIn: parent
     width: Math.min(parent.width - 32, 520)
@@ -321,8 +322,11 @@ Dialog {
             id: launcher
             objectName: "launcherCheckBox"
             text: qsTr("Show in the app launcher")
-            ToolTip.visible: hovered
-            ToolTip.text: qsTr("Lists %1 among your applications, so it opens without going through OmaVM first.").arg(environment.name || "")
+            PlainToolTip {
+                objectName: "launcherToolTip"
+                visible: launcher.hovered
+                text: qsTr("Lists %1 among your applications, so it opens without going through OmaVM first.").arg(dialog.environment.name || "")
+            }
         }
         CheckBox {
             id: openInEmptyWorkspace

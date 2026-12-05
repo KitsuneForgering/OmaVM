@@ -203,6 +203,7 @@ ApplicationWindow {
         property string environmentKind
         readonly property bool machine: environmentKind === "machine"
         title: qsTr("“%1” is ready").arg(environmentName)
+        header: PlainDialogHeader { dialog: firstUse }
         modal: true
         anchors.centerIn: parent
         width: Math.min(parent.width - 32, 420)

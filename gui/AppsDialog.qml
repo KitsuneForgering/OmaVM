@@ -32,6 +32,7 @@ Dialog {
             backend.unexportApp(environment.name, app.id)
     }
     title: qsTr("%1 Applications").arg(environment.name || qsTr("Environment"))
+    header: PlainDialogHeader { dialog: dialog }
     modal: true
     anchors.centerIn: parent
     width: Math.min(parent.width - 32, 480)

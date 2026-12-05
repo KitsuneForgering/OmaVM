@@ -135,14 +135,18 @@ Pane {
                     elide: Text.ElideRight
                     // A long name cut short is still readable in full.
                     HoverHandler { id: nameHover }
-                    ToolTip.text: card.environment.name
-                    ToolTip.visible: nameHover.hovered && nameLabel.truncated
-                    ToolTip.delay: 400
+                    PlainToolTip {
+                        objectName: "nameToolTip"
+                        text: card.environment.name
+                        visible: nameHover.hovered && nameLabel.truncated
+                        delay: 400
+                    }
                 }
             }
             Label {
                 objectName: "kindLabel"
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 visible: card.width >= 430
                 text: {
                     const kind = card.environment.kind === "machine" ? qsTr("Desktop") : qsTr("Development Box")
@@ -281,9 +285,12 @@ Pane {
             display: compact ? AbstractButton.IconOnly : AbstractButton.TextOnly
             Accessible.name: card.primaryLabel
             Accessible.description: card.primaryHint
-            ToolTip.text: card.primaryHint
-            ToolTip.visible: hovered
-            ToolTip.delay: 600
+            PlainToolTip {
+                objectName: "primaryToolTip"
+                text: card.primaryHint
+                visible: parent.hovered
+                delay: 600
+            }
             highlighted: true
             enabled: !card.transitioning && !card.busy
             onClicked: card.paused ? backend.resume(card.environment.name)

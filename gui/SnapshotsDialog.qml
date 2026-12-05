@@ -21,6 +21,7 @@ Dialog {
     property string createError: ""
     property bool creating: false
     title: qsTr("%1 Snapshots").arg(environment.name || qsTr("Environment"))
+    header: PlainDialogHeader { dialog: dialog }
     modal: true
     anchors.centerIn: parent
     width: Math.min(parent.width - 32, 480)
@@ -104,6 +105,7 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: dialog.snapshots.length >= dialog.retentionLimit
                 ? qsTr("Keeping the most recent %1 snapshots. Creating another one will remove the oldest: “%2”.")
                       .arg(dialog.retentionLimit).arg(dialog.snapshots.length > 0 ? dialog.snapshots[0].label : "")
@@ -117,6 +119,7 @@ Dialog {
             Layout.fillWidth: true
             visible: !dialog.canGoTo
             objectName: "runningHint"
+            textFormat: Text.PlainText
             text: dialog.ephemeral
                 ? qsTr("%1 is running without keeping changes, so snapshots can't be taken or deleted until it shuts down.").arg(dialog.environment.name || "")
                 : qsTr("While %1 is running, a snapshot saves its disk as if the power had been cut, without open windows or memory. Shut it down to go to a snapshot.").arg(dialog.environment.name || "")
@@ -230,6 +233,7 @@ Dialog {
         }
         Overlay.modal: ThemeScrim {}
         contentItem: Label {
+            textFormat: Text.PlainText
             text: qsTr("Go to “%1” for %2? Anything that happened after this snapshot in %2 will be lost.")
                 .arg(confirmGoTo.snapshotLabel).arg(dialog.environment.name)
             wrapMode: Text.Wrap
