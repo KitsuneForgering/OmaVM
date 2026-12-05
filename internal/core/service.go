@@ -565,7 +565,7 @@ func (s *Service) Start(ctx context.Context, name string) error {
 	}
 	// Also publishes environments created before launcher entries
 	// existed, the first time they are used.
-	s.syncLauncher(env)
+	s.resyncLauncher(ctx, env.ID)
 	return nil
 }
 
@@ -587,18 +587,63 @@ func (s *Service) StartEphemeral(ctx context.Context, name string) error {
 	return nil
 }
 
-// Open takes no lock: a Box's Open is its interactive shell and lasts as
-// long as the user keeps it.
+// Open starts the environment if needed and attaches to it.
+//
+// For a DisplayOpener, starting happens under the environment's lock, so a
+// stopped Machine is never booted while it is being cloned, removed or sent
+// to a snapshot. A Machine that already has a process takes no lock: an
+// ordinary shutdown holds it while it waits for the guest, and the display
+// is how the user answers a guest asking whether to shut down.
+//
+// A Box's Open is its interactive shell, lasting as long as the user keeps
+// it, and takes no lock.
 func (s *Service) Open(ctx context.Context, name string) error {
 	env, backend, err := s.resolve(ctx, name)
 	if err != nil {
 		return err
 	}
-	if err := backend.Open(ctx, env); err != nil {
+	if display, ok := backend.(DisplayOpener); ok {
+		status, err := backend.Status(ctx, env)
+		if err != nil {
+			return fmt.Errorf("open %s: %w", name, err)
+		}
+		if status.State == StateStopped {
+			if err := s.Start(ctx, name); err != nil {
+				return err
+			}
+		}
+		if err := display.ShowDisplay(ctx, env); err != nil {
+			return fmt.Errorf("open %s: %w", name, err)
+		}
+	} else if err := backend.Open(ctx, env); err != nil {
 		return fmt.Errorf("open %s: %w", name, err)
 	}
-	s.syncLauncher(env)
+	s.resyncLauncher(ctx, env.ID)
 	return nil
+}
+
+// resyncLauncher publishes the entry of the environment as registered now,
+// for callers whose copy may be old (a Box's shell can last for hours). The
+// registry lock keeps a concurrent Configure or Remove from being undone;
+// an environment that is gone, or on its way, gets no entry.
+func (s *Service) resyncLauncher(ctx context.Context, id string) {
+	if s.launcher == nil {
+		return
+	}
+	unlock, err := s.store.Lock(ctx)
+	if err != nil {
+		slog.Warn("launcher entry not updated", "environment", id, "error", err)
+		return
+	}
+	defer unlock()
+	envs, err := s.store.Load()
+	if err != nil {
+		slog.Warn("launcher entry not updated", "environment", id, "error", err)
+		return
+	}
+	if idx := indexByID(envs, id); idx != -1 && envs[idx].Operation == "" {
+		s.syncLauncher(envs[idx])
+	}
 }
 
 // Preview returns a screenshot path for environments whose Backend

@@ -6,7 +6,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/KitsuneForgering/OmaVM/internal/core"
 )
@@ -1063,5 +1065,157 @@ func TestFullscreenIsOnByDefaultAndMachineOnly(t *testing.T) {
 	}
 	if _, err := svc.Configure(ctx, "dev", core.SettingsPatch{Fullscreen: &off}); !errors.Is(err, core.ErrUnsupported) {
 		t.Fatalf("fullscreen on a Box = %v, want ErrUnsupported", err)
+	}
+}
+
+// fakeDisplayBackend is a Machine backend: it starts and shows in two
+// steps, and its Clone lasts until released.
+type fakeDisplayBackend struct {
+	*fakeBackend
+	mu              sync.Mutex
+	started, shown  int
+	cloning, finish chan struct{}
+}
+
+func (f *fakeDisplayBackend) Start(ctx context.Context, env core.Environment) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.started++
+	f.running[env.Name] = true
+	return nil
+}
+
+func (f *fakeDisplayBackend) Status(_ context.Context, env core.Environment) (core.Status, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.running[env.Name] {
+		return core.Status{State: core.StateRunning}, nil
+	}
+	return core.Status{State: core.StateStopped}, nil
+}
+
+func (f *fakeDisplayBackend) ShowDisplay(context.Context, core.Environment) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.shown++
+	return nil
+}
+
+func (f *fakeDisplayBackend) Clone(context.Context, core.Environment, core.Environment) error {
+	close(f.cloning)
+	<-f.finish
+	return nil
+}
+
+func (f *fakeDisplayBackend) counts() (int, int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.started, f.shown
+}
+
+func TestOpenDoesNotStartAMachineBeingCloned(t *testing.T) {
+	backend := &fakeDisplayBackend{fakeBackend: newFakeBackend("m"), cloning: make(chan struct{}), finish: make(chan struct{})}
+	svc := core.NewService(&core.FileStore{Path: filepath.Join(t.TempDir(), "environments.json")}, nil, backend)
+	ctx := context.Background()
+	iso := filepath.Join(t.TempDir(), "x.iso")
+	if err := os.WriteFile(iso, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Create(ctx, core.Environment{Name: "vm", Kind: core.Machine, Image: iso}); err != nil {
+		t.Fatal(err)
+	}
+	cloned := make(chan error, 1)
+	go func() {
+		_, err := svc.Clone(ctx, "vm", "copy")
+		cloned <- err
+	}()
+	<-backend.cloning
+	opened := make(chan error, 1)
+	go func() { opened <- svc.Open(ctx, "vm") }()
+	select {
+	case err := <-opened:
+		t.Fatalf("Open finished during the clone: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	if started, shown := backend.counts(); started != 0 || shown != 0 {
+		t.Fatalf("during the clone: started %d, shown %d", started, shown)
+	}
+	close(backend.finish)
+	if err := <-cloned; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-opened; err != nil {
+		t.Fatal(err)
+	}
+	if started, shown := backend.counts(); started != 1 || shown != 1 {
+		t.Fatalf("after the clone: started %d, shown %d", started, shown)
+	}
+}
+
+// An ordinary shutdown holds the Machine's lock while the guest may be
+// asking to confirm it: the display must still open.
+func TestOpenShowsARunningMachineWithoutItsLock(t *testing.T) {
+	backend := &fakeDisplayBackend{fakeBackend: newFakeBackend("m")}
+	store := &core.FileStore{Path: filepath.Join(t.TempDir(), "environments.json")}
+	svc := core.NewService(store, nil, backend)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	iso := filepath.Join(t.TempDir(), "x.iso")
+	if err := os.WriteFile(iso, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env, err := svc.Create(ctx, core.Environment{Name: "vm", Kind: core.Machine, Image: iso})
+	if err != nil {
+		t.Fatal(err)
+	}
+	backend.running["vm"] = true
+	unlock, err := store.LockEnvironment(ctx, env.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	if err := svc.Open(ctx, "vm"); err != nil {
+		t.Fatal(err)
+	}
+	if started, shown := backend.counts(); started != 0 || shown != 1 {
+		t.Fatalf("started %d, shown %d", started, shown)
+	}
+}
+
+// shellBackend's Open lasts as long as the user's shell.
+type shellBackend struct {
+	*fakeBackend
+	inShell, exit chan struct{}
+}
+
+func (s *shellBackend) Open(context.Context, core.Environment) error {
+	close(s.inShell)
+	<-s.exit
+	return nil
+}
+
+func TestLeavingABoxShellKeepsSettingsChangedMeanwhile(t *testing.T) {
+	backend := &shellBackend{fakeBackend: newFakeBackend("b"), inShell: make(chan struct{}), exit: make(chan struct{})}
+	svc := core.NewService(&core.FileStore{Path: filepath.Join(t.TempDir(), "environments.json")}, backend, nil)
+	launcher := &fakeLauncher{entries: map[string]core.Environment{}}
+	svc.SetLauncher(launcher)
+	ctx := context.Background()
+	env, err := svc.Create(ctx, core.Environment{Name: "dev", Kind: core.Box, Image: "fedora"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- svc.Open(ctx, "dev") }()
+	<-backend.inShell
+	off := false
+	if _, err := svc.Configure(ctx, "dev", core.SettingsPatch{Launcher: &off}); err != nil {
+		t.Fatal(err)
+	}
+	close(backend.exit)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := launcher.entries[env.ID]; ok {
+		t.Fatal("the launcher entry turned off during the shell came back")
 	}
 }

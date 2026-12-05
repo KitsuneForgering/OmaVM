@@ -86,6 +86,15 @@ type Previewer interface {
 	Preview(ctx context.Context, env Environment) (imagePath string, err error)
 }
 
+// DisplayOpener is an optional Backend capability for environments whose
+// Open both starts them and shows them (Machines). Opening in two steps
+// lets the Core hold the environment's lock while it starts, like Start,
+// and not for the display, which changes nothing. ShowDisplay expects a
+// running environment and never starts one.
+type DisplayOpener interface {
+	ShowDisplay(ctx context.Context, env Environment) error
+}
+
 // AdvancedLifecycle is an optional Backend capability for environments that
 // can be controlled beyond the common start/open/stop lifecycle.
 type AdvancedLifecycle interface {

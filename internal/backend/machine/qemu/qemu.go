@@ -517,16 +517,22 @@ func (b *Backend) stopVirtiofs(name string) error {
 	return nil
 }
 
-// Open ensures the Machine is running, then launches omavm-gui in its
-// native VNC viewer mode so the graphical userspace is actually visible —
-// not left as a socket nobody's looking at. Requires omavm-gui to be
-// installed; without it, this fails loudly with what to install, instead
-// of silently no-op'ing (Security/UX principle: never hide a capability
-// gap).
+// Open ensures the Machine is running and shows its display. The Core
+// does those two steps itself (core.DisplayOpener), to start under the
+// Machine's lock.
 func (b *Backend) Open(ctx context.Context, env core.Environment) error {
 	if err := b.Start(ctx, env); err != nil {
 		return err
 	}
+	return b.ShowDisplay(ctx, env)
+}
+
+// ShowDisplay launches omavm-gui in its viewer mode so a running Machine's
+// graphical userspace is actually visible — not left as a socket nobody's
+// looking at. Requires omavm-gui to be installed; without it, this fails
+// loudly with what to install, instead of silently no-op'ing (Security/UX
+// principle: never hide a capability gap).
+func (b *Backend) ShowDisplay(ctx context.Context, env core.Environment) error {
 	viewer, err := guiBinaryPath()
 	if err != nil {
 		return core.Unsupportedf("omavm-gui not found (install OmaVM's GUI to view a Machine's display)")
