@@ -358,6 +358,7 @@ Dialog {
                 spacing: 2
                 Label {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: capabilityRow.modelData.label + ": " + (
                         capabilityRow.modelData.state === "ready" ? qsTr("working")
                         : capabilityRow.modelData.state === "needs_guest_component" ? qsTr("needs a step in the guest")
@@ -445,6 +446,7 @@ Dialog {
             Layout.rightMargin: 24
             opacity: dialog.errorText !== "" ? 1 : 0
             visible: opacity > 0
+            textFormat: Text.PlainText
             text: dialog.errorText
             wrapMode: Text.Wrap
             color: backend.themeRed

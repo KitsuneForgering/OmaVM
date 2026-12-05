@@ -57,6 +57,7 @@ Dialog {
             visible: !dialog.stopped
             wrapMode: Text.Wrap
             color: backend.themeAccentText
+            textFormat: Text.PlainText
             text: dialog.machine ? qsTr("Shut %1 down first: a running system can't be copied.").arg(dialog.environment.name || "")
                                  : qsTr("Stop %1 first: a running Box can't be copied.").arg(dialog.environment.name || "")
         }
@@ -73,6 +74,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             visible: dialog.errorText !== ""
+            textFormat: Text.PlainText
             text: dialog.errorText
             color: backend.themeRed
             wrapMode: Text.Wrap

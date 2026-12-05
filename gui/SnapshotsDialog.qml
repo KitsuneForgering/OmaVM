@@ -95,6 +95,7 @@ Dialog {
             Layout.fillWidth: true
             opacity: dialog.createError !== "" ? 1 : 0
             visible: opacity > 0
+            textFormat: Text.PlainText
             text: dialog.createError
             color: backend.themeRed
             wrapMode: Text.Wrap
@@ -171,6 +172,7 @@ Dialog {
                         spacing: 2
                         Label {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: modelData.label
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -251,6 +253,7 @@ Dialog {
         }
         Overlay.modal: ThemeScrim {}
         contentItem: Label {
+            textFormat: Text.PlainText
             text: qsTr("Delete “%1”? This cannot be undone.").arg(confirmDeleteSnapshot.snapshotLabel)
             wrapMode: Text.Wrap
             color: backend.themeRed

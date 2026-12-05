@@ -47,5 +47,33 @@ Item {
             dialog.destroy()
             backend.apps = []
         }
+
+        function labelShowing(item, text) {
+            if (item.text === text && item.textFormat !== undefined) return item
+            for (let i = 0; i < item.children.length; ++i) {
+                const found = labelShowing(item.children[i], text)
+                if (found) return found
+            }
+            return null
+        }
+
+        // An application's name comes from inside the Box: markup in it is
+        // text, never rendered (an <img> would fetch its URL).
+        function test_applicationNamesAreNeverMarkup() {
+            const name = "<b>x</b><img src='http://127.0.0.1:1/x'>"
+            backend.appsEnvironment = "dev"
+            backend.appsError = ""
+            backend.apps = [{ id: "/usr/share/applications/x.desktop", name: name, exported: false }]
+            const dialog = Qt.createComponent("qrc:/AppsDialog.qml").createObject(root, { environment: { name: "dev", kind: "box" } })
+            dialog.open()
+            tryVerify(() => dialog.opened)
+            const row = findChild(dialog.contentItem, "appRow-" + name)
+            verify(row)
+            const label = labelShowing(row, name)
+            verify(label)
+            compare(label.textFormat, Text.PlainText)
+            dialog.destroy()
+            backend.apps = []
+        }
     }
 }

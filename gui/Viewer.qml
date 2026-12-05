@@ -68,6 +68,7 @@ Window {
             spacing: 12
             Label {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: qsTr("Disconnected from %1").arg(displayEnvName || qsTr("the Machine"))
                 font.pixelSize: 18
                 font.weight: Font.DemiBold
@@ -75,6 +76,7 @@ Window {
             }
             Label {
                 id: errorLabel
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 color: backend.themeMuted
                 wrapMode: Text.Wrap
@@ -125,6 +127,7 @@ Window {
         Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
         Label {
             width: parent.width
+            textFormat: Text.PlainText
             text: qsTr("Ctrl+Alt+Q closes this window. %1 keeps running; shut it down from OmaVM.").arg(displayEnvName || qsTr("The Machine"))
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter

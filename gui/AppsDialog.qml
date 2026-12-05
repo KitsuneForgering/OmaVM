@@ -83,6 +83,7 @@ Dialog {
             objectName: "resultLabel"
             Layout.fillWidth: true
             visible: dialog.resultText !== ""
+            textFormat: Text.PlainText
             text: dialog.resultText
             color: dialog.resultFailed ? backend.themeRed : backend.themeGreen
             wrapMode: Text.Wrap
@@ -118,6 +119,7 @@ Dialog {
                 Layout.fillWidth: true
                 Layout.alignment: Qt.AlignHCenter
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: backend.appsError
                 color: backend.themeMuted
                 wrapMode: Text.Wrap
@@ -183,6 +185,7 @@ Dialog {
                         spacing: 0
                         Label {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: modelData.name
                             elide: Text.ElideRight
                         }

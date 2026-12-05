@@ -29,6 +29,7 @@ ApplicationWindow {
             Label { text: qsTr("Experience Center"); color: backend.themeMuted; visible: win.width >= 520 }
             Label {
                 visible: backend.busy && win.width >= 420
+                textFormat: Text.PlainText
                 text: backend.busyAction !== "" ? qsTr("Working: %1…").arg(backend.busyAction) : qsTr("Working…")
                 color: backend.themeMuted
                 elide: Text.ElideRight
@@ -167,6 +168,7 @@ ApplicationWindow {
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignHCenter
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: backend.listError
             color: backend.themeMuted
             wrapMode: Text.Wrap
@@ -240,6 +242,7 @@ ApplicationWindow {
         }
         Overlay.modal: ThemeScrim {}
         contentItem: Label {
+            textFormat: Text.PlainText
             text: qsTr("Force stop “%1”? Unsaved data in the guest may be lost.").arg(confirmForceStop.environmentName)
             wrapMode: Text.Wrap
             color: backend.themeRed
@@ -261,6 +264,7 @@ ApplicationWindow {
         }
         Overlay.modal: ThemeScrim {}
         contentItem: Label {
+            textFormat: Text.PlainText
             text: confirmDelete.environmentKind === "machine"
                 ? qsTr("Delete “%1”? Its virtual disk and every snapshot are removed. This cannot be undone.").arg(confirmDelete.environmentName)
                 : qsTr("Delete “%1”? Its container is removed; files under your Omarchy home are not touched. This cannot be undone.").arg(confirmDelete.environmentName)
@@ -277,7 +281,7 @@ ApplicationWindow {
         Material.background: backend.themeSurface
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
         property alias text: toastLabel.text
-        Label { id: toastLabel; wrapMode: Text.Wrap; width: Math.min(420, implicitWidth) }
+        Label { id: toastLabel; textFormat: Text.PlainText; wrapMode: Text.Wrap; width: Math.min(420, implicitWidth) }
         Timer { id: toastTimer; interval: 4500; onTriggered: toast.close() }
     }
 
@@ -306,6 +310,7 @@ ApplicationWindow {
             Icon { source: "qrc:/icons/warning.svg"; color: backend.themeRed; iconSize: 18 }
             Label {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: errorBanner.text
                 color: backend.themeRed
                 wrapMode: Text.Wrap

@@ -346,6 +346,7 @@ Dialog {
                 Label { text: dialog.machine ? qsTr("Desktop") : qsTr("Development Box"); color: backend.themeAccentText; font.weight: Font.DemiBold }
                 Label {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: dialog.machine ? image.text : dialog.boxes[boxImage.currentIndex].label
                     elide: Text.ElideMiddle
                     color: backend.themeMuted
@@ -363,6 +364,7 @@ Dialog {
                 Label {
                     Layout.fillWidth: true
                     visible: dialog.nameTouched && dialog.nameError !== ""
+                    textFormat: Text.PlainText
                     text: dialog.nameError
                     wrapMode: Text.Wrap
                     color: backend.themeRed
@@ -400,12 +402,14 @@ Dialog {
                     Label { text: dialog.machine ? qsTr("Installation media:") : qsTr("Image:"); color: backend.themeMuted }
                     Label {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: dialog.machine ? image.text : dialog.boxes[boxImage.currentIndex].label
                         elide: Text.ElideMiddle
                     }
                     Label { text: qsTr("Name:"); color: backend.themeMuted }
                     Label {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: name.text.trim()
                         elide: Text.ElideRight
                     }
@@ -474,6 +478,7 @@ Dialog {
             Layout.leftMargin: 24
             Layout.rightMargin: 24
             visible: dialog.errorText !== ""
+            textFormat: Text.PlainText
             text: dialog.errorText
             wrapMode: Text.Wrap
             color: backend.themeRed

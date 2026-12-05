@@ -128,6 +128,7 @@ Pane {
                     id: nameLabel
                     objectName: "nameLabel"
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: card.environment.name
                     font.pixelSize: 19
                     font.weight: Font.DemiBold
@@ -154,6 +155,7 @@ Pane {
             Label {
                 Layout.fillWidth: true
                 visible: card.width >= 600 && !!(card.environment.settings && card.environment.settings.description)
+                textFormat: Text.PlainText
                 text: card.environment.settings ? card.environment.settings.description || "" : ""
                 color: backend.themeMuted
                 elide: Text.ElideRight
@@ -198,6 +200,7 @@ Pane {
                 objectName: "statusDetailLabel"
                 Layout.fillWidth: true
                 visible: (card.paused || card.failed) && !!card.environment.statusDetail
+                textFormat: Text.PlainText
                 text: card.environment.statusDetail || ""
                 color: card.statusColor
                 wrapMode: Text.WordWrap
@@ -208,6 +211,7 @@ Pane {
                 objectName: "statusWarningLabel"
                 Layout.fillWidth: true
                 visible: !card.paused && !!card.environment.statusWarning
+                textFormat: Text.PlainText
                 text: card.environment.statusWarning || ""
                 color: backend.themeRed
                 wrapMode: Text.WordWrap
@@ -237,6 +241,7 @@ Pane {
                 readonly property string stage: (backend.progress && backend.progress[card.environment.name]) || ""
                 Layout.fillWidth: true
                 visible: stage !== ""
+                textFormat: Text.PlainText
                 text: stage
                 color: backend.themeMuted
                 wrapMode: Text.WordWrap
