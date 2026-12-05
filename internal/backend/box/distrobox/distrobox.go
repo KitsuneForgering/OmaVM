@@ -337,7 +337,9 @@ func (b *Backend) runInteractive(ctx context.Context, args ...string) error {
 	}
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("distrobox %s: %w", strings.Join(args, " "), err)
+		// Without the arguments: this error is logged, and an exec's
+		// command can carry secrets.
+		return fmt.Errorf("distrobox %s: %w", args[0], err)
 	}
 	return nil
 }

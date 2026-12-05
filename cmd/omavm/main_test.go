@@ -180,3 +180,18 @@ func TestVersion(t *testing.T) {
 		}
 	}
 }
+
+func TestTheCommandRunInAnEnvironmentIsNotLogged(t *testing.T) {
+	for _, cmd := range []string{"exec", "ssh"} {
+		got := strings.Join(loggedArgs(cmd, []string{"dev", "--", "env", "API_TOKEN=s3cr3t"}), " ")
+		if got != "dev" {
+			t.Fatalf("%s logs %q, want only the environment's name", cmd, got)
+		}
+	}
+	if got := loggedArgs("ssh", []string{"--user", "root", "vm"}); len(got) != 0 {
+		t.Fatalf("flag-first ssh logs %q", got)
+	}
+	if got := loggedArgs("start", []string{"vm", "--ephemeral"}); len(got) != 2 {
+		t.Fatalf("other commands keep their arguments, got %q", got)
+	}
+}

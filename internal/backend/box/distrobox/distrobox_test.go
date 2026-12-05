@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -213,5 +214,20 @@ func TestDockerIsOnlyAskedForBoxesPodmanDoesntHave(t *testing.T) {
 	}
 	if c := calls(); !strings.Contains(c, "docker") {
 		t.Fatalf("docker not asked for the Box Podman doesn't have:\n%s", c)
+	}
+}
+
+func TestAFailedExecDoesNotRepeatTheCommand(t *testing.T) {
+	bin := t.TempDir()
+	writeEngine(t, bin, "omavm-dev\trunning\tUp")
+	writeDistrobox(t, bin, "exit 7")
+	t.Setenv("PATH", bin)
+	err := New().Exec(context.Background(), core.Environment{Name: "dev"}, []string{"env", "API_TOKEN=s3cr3t"})
+	if err == nil || strings.Contains(err.Error(), "s3cr3t") {
+		t.Fatalf("got %v", err)
+	}
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 7 {
+		t.Fatalf("the command's exit code must survive: %v", err)
 	}
 }

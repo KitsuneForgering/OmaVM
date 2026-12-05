@@ -126,7 +126,7 @@ func run(args []string) error {
 	if readOnly(cmd, rest) {
 		level = slog.LevelDebug
 	}
-	slog.Log(ctx, level, "command", "cmd", cmd, "args", rest)
+	slog.Log(ctx, level, "command", "cmd", cmd, "args", loggedArgs(cmd, rest))
 
 	switch cmd {
 	case "create":
@@ -783,6 +783,19 @@ func extractValueFlag(args []string, name string) ([]string, string, error) {
 		out = append(out, a)
 	}
 	return out, value, nil
+}
+
+// loggedArgs is what the log keeps of a command line. The command given
+// to exec or ssh is the user's own and often carries tokens or passwords:
+// only the environment's name is kept.
+func loggedArgs(cmd string, args []string) []string {
+	if cmd != "exec" && cmd != "ssh" {
+		return args
+	}
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		return nil
+	}
+	return args[:1]
 }
 
 // readOnly reports whether a command only reads state.
