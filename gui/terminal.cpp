@@ -1208,7 +1208,9 @@ QByteArray TerminalSession::pasteSequence(const QString &text) const {
   if (!m_bracketedPaste)
     return body.toUtf8();
   // An end marker inside the text would close the bracket early and turn
-  // the rest of the paste into typed input.
-  body.remove(QStringLiteral("\x1b[201~"));
+  // the rest of the paste into typed input. Every ESC goes, not just the
+  // marker: removing the marker once let a nested one
+  // (ESC[20 ESC[201~ 1~) put itself back together.
+  body.remove(QChar(0x1b));
   return "\x1b[200~" + body.toUtf8() + "\x1b[201~";
 }
