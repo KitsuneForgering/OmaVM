@@ -8,10 +8,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"time"
 
 	"github.com/KitsuneForgering/OmaVM/internal/core"
 	"github.com/KitsuneForgering/OmaVM/internal/desktop"
 )
+
+// linkTimeout bounds setfattr and gio: Link runs while the Core holds the
+// registry's lock, which a hung file-manager service must not keep.
+var linkTimeout = 3 * time.Second
 
 // hostLinkDir is ~/OmaVM, the directory OmaVM exposes Machine disks
 // under so an Environment has a real, browsable presence on the host
@@ -80,6 +85,8 @@ func (b *Backend) Link(ctx context.Context, env core.Environment, color string) 
 	if err := os.Symlink(b.diskPath(b.key(env)), link); err != nil {
 		return "", fmt.Errorf("link %s: %w", link, err)
 	}
+	ctx, cancel := context.WithTimeout(ctx, linkTimeout)
+	defer cancel()
 	if color != "" {
 		if path, lookErr := exec.LookPath("setfattr"); lookErr == nil {
 			_ = exec.CommandContext(ctx, path, "-n", "user.xdg.tags", "-v", color, link).Run()
