@@ -188,8 +188,12 @@ void DisplayViewTest::rendersFramesUpright() {
     control.render();
     control.endFrame();
     frame = fbo.toImage();
-    // Wait for the firmware to have printed something.
-    if (inkedRows(frame, 0, frame.height()) > 0.05)
+    // Wait for the firmware to have printed something. QEMU first sends a
+    // placeholder ("Guest has not initialized the display") centred in the
+    // view, which also inks rows, so wait for text near the top.
+    if (inkedRows(frame, 0, frame.height()) > 0.05 &&
+        inkedRows(frame, 0, frame.height() / 4) >
+            inkedRows(frame, frame.height() * 3 / 4, frame.height()))
       break;
   }
   QVERIFY2(failure.isEmpty(), qPrintable(failure));

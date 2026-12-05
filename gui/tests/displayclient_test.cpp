@@ -156,13 +156,17 @@ void DisplayClientTest::sharedMemoryFrames() {
   QVERIFY(!client.frame().isNull());
   QVERIFY(client.frame().width() >= 640);
   QTRY_VERIFY_WITH_TIMEOUT(!updates.isEmpty(), 10000);
-  // The firmware screen is not all one color once text is drawn.
-  const QImage frame = client.frame();
-  bool varied = false;
-  for (int y = 0; y < frame.height() && !varied; y += 4)
-    for (int x = 0; x < frame.width() && !varied; x += 4)
-      varied = frame.pixel(x, y) != frame.pixel(0, 0);
-  QVERIFY(varied);
+  // The firmware screen is not all one color once text is drawn. The screen
+  // can be blank for a moment first, so wait for it.
+  const auto varied = [&client] {
+    const QImage frame = client.frame();
+    for (int y = 0; y < frame.height(); y += 4)
+      for (int x = 0; x < frame.width(); x += 4)
+        if (frame.pixel(x, y) != frame.pixel(0, 0))
+          return true;
+    return false;
+  };
+  QTRY_VERIFY_WITH_TIMEOUT(varied(), 10000);
 
   // Input on a console without an absolute pointer must not fail the
   // connection.
