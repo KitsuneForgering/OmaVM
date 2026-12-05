@@ -504,3 +504,39 @@ func TestStartChecksMemoryAndReadableMedia(t *testing.T) {
 		t.Fatalf("an unreadable ISO was passed to QEMU: %s", data)
 	}
 }
+
+// QEMU reads "," as the start of another parameter: a Machine called
+// "dev, test" was created and then refused by QEMU at every Start.
+func TestNamesAndPathsWithCommasReachQEMUEscaped(t *testing.T) {
+	dir := t.TempDir()
+	capture := filepath.Join(dir, "args")
+	t.Setenv("OMAVM_TEST_ARGS", capture)
+	t.Setenv("PATH", dir)
+	if err := os.WriteFile(filepath.Join(dir, "qemu-system-x86_64"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$OMAVM_TEST_ARGS\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b := &Backend{stateDir: filepath.Join(dir, "a,b")}
+	env := core.Environment{ID: "0123456789abcdef", Name: "dev, x=y", Kind: core.Machine}
+	if err := os.MkdirAll(b.dir(env.ID), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Start(context.Background(), env); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(capture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	escaped := filepath.Join(dir, "a,,b", env.ID)
+	for _, want := range []string{
+		"-name\nguest=dev,, x=y\n",
+		"file=" + filepath.Join(escaped, "disk.qcow2") + ",if=virtio",
+		"path=" + filepath.Join(escaped, "qga.sock") + ",server=on",
+		"unix:" + filepath.Join(escaped, "qmp.sock") + ",server",
+		"-pidfile\n" + b.pidPath(env.ID) + "\n",
+	} {
+		if !strings.Contains(string(data), want) {
+			t.Errorf("missing %q in:\n%s", want, data)
+		}
+	}
+}

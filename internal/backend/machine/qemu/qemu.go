@@ -213,11 +213,12 @@ func (b *Backend) start(ctx context.Context, env core.Environment, ephemeral boo
 	}
 
 	args := []string{
-		"-name", env.Name,
+		// guest= and the escaping keep a name with "," or "=" a name.
+		"-name", "guest=" + qemuValue(env.Name),
 		"-m", strconv.Itoa(settings.MemoryMiB),
 		"-smp", strconv.Itoa(settings.CPUs),
 		"-enable-kvm",
-		"-drive", fmt.Sprintf("file=%s,if=virtio,format=qcow2", b.diskPath(b.key(env))),
+		"-drive", fmt.Sprintf("file=%s,if=virtio,format=qcow2", qemuValue(b.diskPath(b.key(env)))),
 		// Absolute pointer: the viewer sends guest coordinates, never
 		// relative motion that drifts from the host cursor.
 		"-device", "qemu-xhci",
@@ -225,11 +226,11 @@ func (b *Backend) start(ctx context.Context, env core.Environment, ephemeral boo
 		"-device", "virtio-serial-pci",
 		"-chardev", "qemu-vdagent,id=clipboard,clipboard=on,mouse=off",
 		"-device", "virtserialport,chardev=clipboard,name=com.redhat.spice.0",
-		"-chardev", "socket,path=" + b.qgaPath(b.key(env)) + ",server=on,wait=off,id=qga0",
+		"-chardev", "socket,path=" + qemuValue(b.qgaPath(b.key(env))) + ",server=on,wait=off,id=qga0",
 		"-device", "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0",
 		"-audiodev", "pipewire,id=audio0",
 		"-device", "virtio-sound-pci,audiodev=audio0",
-		"-qmp", "unix:" + b.qmpPath(b.key(env)) + ",server,nowait",
+		"-qmp", "unix:" + qemuValue(b.qmpPath(b.key(env))) + ",server,nowait",
 		"-pidfile", b.pidPath(b.key(env)),
 		"-daemonize",
 	}
@@ -239,7 +240,7 @@ func (b *Backend) start(ctx context.Context, env core.Environment, ephemeral boo
 	args = append(args, displayArgs(graphics.openGL, vulkan, settings.MemoryMiB, virtiofsRunning)...)
 	if virtiofsRunning {
 		args = append(args,
-			"-chardev", "socket,id=virtiofs,path="+b.virtiofsPath(b.key(env)),
+			"-chardev", "socket,id=virtiofs,path="+qemuValue(b.virtiofsPath(b.key(env))),
 			"-device", "vhost-user-fs-pci,chardev=virtiofs,tag=omavm-share")
 	}
 	var qemuEnv []string
@@ -369,6 +370,11 @@ func qemuBinaryPath(name string) (string, error) {
 	}
 	return "", fmt.Errorf("%s not found (install it with: sudo pacman -S qemu-desktop)", name)
 }
+
+// qemuValue escapes a value placed inside a QEMU option list, where a
+// single comma starts the next parameter and a doubled one is literal. Not
+// for arguments that are only a path (-pidfile, -cdrom).
+func qemuValue(s string) string { return strings.ReplaceAll(s, ",", ",,") }
 
 // displayArgs returns the display device and backend and, when something
 // needs to share guest RAM with another process, a memfd memory backend.
