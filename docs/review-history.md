@@ -246,7 +246,7 @@ Evidência: teste de regressão novo `TestGoToSnapshotReportsHMPFailureAndStillR
 - **Logs:** o comando de `exec`/`ssh` era gravado, também pela mensagem de erro dos adapters; arquivo `0644`. Registros antigos não são apagados pela correção.
 - **QEMU:** `,` ou `=` no nome impediam o Start; nome e caminhos agora são escapados.
 - **ISO relativa:** passa a ser gravada como absoluta. Ambientes já gravados não mudam.
-- **Menores:** textos externos na GUI são `PlainText`; clone com cor ganha o link; `gio`/`setfattr` têm timeout; sinais são retidos enquanto o guest está congelado; `make uninstall-environments` lê nomes de `omavm list`.
+- **Menores:** nomes e rótulos na GUI são `PlainText`, inclusive títulos (`PlainDialogHeader`), tooltips (`PlainToolTip`) e confirmações, cobertos por `tst_plaintext.qml`; clone com cor ganha o link; `gio`/`setfattr` têm timeout; sinais são retidos enquanto o guest está congelado e, em `snapshot create`, honrados depois que o snapshot está registrado; `make uninstall-environments` lê nomes de `omavm list`.
 - **Testes e CI:** teste de JSON independente do espaço livre; corrida num teste corrigida; CI roda `-race`, com `contents: read` e actions fixadas por SHA.
 
 Evidência: `go test -race ./...`, `make test-terminal test-backend test-qml test-display` e `make build-gui` passaram; um Start real do QEMU confirmou nome com vírgula e ISO relativa. Não verificado: clone concorrente com QEMU real, Boxes (sem Distrobox no host), a GUI numa sessão real e o workflow no GitHub.

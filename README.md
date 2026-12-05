@@ -256,7 +256,9 @@ and agents don't have to parse the message:
 
 `omavm exec` and `omavm ssh` exit with the code of the command they ran
 (`omavm exec box -- go test ./...` fails the way `go test` did); codes
-2–6 still mean omavm itself refused. With `--json`, a failure also prints
+2–6 still mean omavm itself refused. Ctrl+C during `snapshot create` is
+honored after the snapshot is saved, and exits 128 plus the signal number
+(130). With `--json`, a failure also prints
 `{"error": {"code": "not_found", "message": "…"}}` on stdout; `code` is one
 of `failed`, `invalid_input`, `not_found`, `already_exists`, `unsupported`,
 `busy`. The message stays on stderr as well.
